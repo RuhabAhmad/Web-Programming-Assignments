@@ -1,0 +1,128 @@
+<!DOCTYPE html>
+<html lang="en" dir="ltr">
+  <head>
+    <meta charset="utf-8" />
+    <title>Image Editor - Photo Editor</title>
+    <link rel="stylesheet" href="style.css" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  </head>
+  <body>
+    <div class="container disable" id="container">
+      <h2>Photo Editor</h2>
+      <div class="wrapper">
+        <div class="editor-panel">
+          <div class="filter" id="filter">
+            <label class="title">Filters</label>
+            <div class="options">
+              <button id="brightness" class="active">Brightness</button>
+              <button id="saturation">Saturation</button>
+              <button id="inversion">Inversion</button>
+              <button id="grayscale">Grayscale</button>
+            </div>
+            <div class="slider">
+              <div class="filter-info">
+                <p class="name">Brightness</p>
+                <p class="value">100%</p>
+              </div>
+              <!-- 3 for odd -->
+              <input type="range" value="100" min="0" max="200" step="3" id="main_slider" />
+            </div>
+          </div>
+          <div class="rotate">
+            <label class="title">Rotate & Flip</label>
+            <div class="options">
+              <button id="left">
+                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                  <path d="M2.5 2v6h6M2.66 15.57a10 10 0 1 0 .57-8.38"/>
+                </svg>
+              </button>
+              <button id="right">
+                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                  <path d="M21.5 2v6h-6M21.34 15.57a10 10 0 1 1-.57-8.38"/>
+                </svg>
+              </button>
+              <button id="horizontal">
+                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                  <path d="M8 3H5a2 2 0 0 0-2 2v14c0 1.1.9 2 2 2h3m8 0h3a2 2 0 0 0 2-2V5a2 2 0 0 0-2-2h-3m0 18V3"/>
+                </svg>
+              </button>
+              <button id="vertical">
+                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                  <path d="M3 8V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2v3M3 16v3a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-3M21 12H3"/>
+                </svg>
+              </button>
+            </div>
+          </div>
+          <div id="sepia">
+            <div class="sepia-info">
+              <p class="name">Sepia</p>
+              <p class="value">0%</p>
+            </div>
+            <input type="range" value="0" min="0" max="100" id="sepia_slider" />
+          </div>
+          <div id="blur">
+            <div class="blur-info">
+              <p class="name">Blur</p>
+              <p class="value">0%</p>
+            </div>
+            <input type="range" value="0" min="0" max="10" step="0.1" id="blur_slider" />
+          </div>
+          <div id="flip">
+            <div class="flip-info">
+              <p class="name">Flip</p>
+              <p class="value">100%</p>
+            </div>
+            <input type="range" value="1" min="-1.0" max="1.0" step="0.1" id="flip_slider" />
+          </div>
+          <div id="rotate-slider">
+            <div class="rotate-info">
+              <p class="name">Rotate</p>
+              <p class="value">0deg</p>
+            </div>
+            <input type="range" value="0" min="0" max="360" id="rotate_angle_slider" />
+          </div>
+        </div>
+        <div class="preview-img" id="preview_img">
+          <img src="image-placeholder.svg" alt="preview-img" id="preview_image" />
+        </div>
+        <div class="history-panel">
+          <label class="title">History</label>
+          <div class="history-list" id="history_list">
+            <div class="history-item initial active" data-index="0">
+              <span class="history-name">Initial State</span>
+            </div>
+          </div>
+        </div>
+      </div>
+      <div class="controls">
+        <button class="reset-filter" id="reset_btn">Reset Filters</button>
+        <div class="undo-redo">
+          <button class="undo-btn" id="undo_btn" disabled>
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <path d="M3 7v6h6M3 7l6 6 6-6 6 6"/>
+            </svg>
+            Undo
+          </button>
+          <button class="redo-btn" id="redo_btn" disabled>
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <path d="M21 7v6h-6M21 7l-6 6-6-6-6 6"/>
+            </svg>
+            Redo
+          </button>
+        </div>
+        <div class="row">
+          <input
+            type="file"
+            class="file-input"
+            id="file_input"
+            accept="image/*"
+            hidden
+          />
+          <button class="choose-img" id="choose_img_btn">Choose Image</button>
+          <button class="save-img" id="save_btn">Save Image</button>
+        </div>
+      </div>
+    </div>
+    <script src="script.js"></script>
+  </body>
+</html>
