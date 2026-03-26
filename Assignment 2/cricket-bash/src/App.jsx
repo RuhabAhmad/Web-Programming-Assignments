@@ -420,206 +420,253 @@ function PowerBar({ style, sliderPos, phase }) {
                 transform: "translateX(-50%)", fontSize: 9, color: "#445",
               }}>
                 {left === 0 ? "0" : (left / 100).toFixed(2)}
-              </span>
-            );
-          }).concat(
-            <span key="end" style={{
-              position: "absolute", left: "100%", transform: "translateX(-50%)", fontSize: 9, color: "#445",
-            }}>1.00</span>
-          );
-        })()}
-      </div>
-    </div>
-  );
-}
 
-// ─────────────────────────────────────────────
-// GAME OVER CARD
-// ─────────────────────────────────────────────
-function GameOverCard({ runs, wickets, balls, onRestart }) {
+
+  // ─Ref.current = "idle";
+        }
+      }, 1900);
+    });
+  }, [animateSwing, runs, wickets, balls, bestBall]);
+
+  // ── Play shot handler ─────────────────────
+  const handlePlayShot = useCallback(() => {
+    if (phaseRef.current === "idle") {
+      setPhase("bowling");
+      phaseRef.current = "bowling";
+      animateBowling(() => {
+        setPhase("powerbar");
+        phaseRef.current = "powerbar";
+        startSliderLoop();
+      });
+    } else if (phaseRef.current === "powerbar") {
+      stopSliderLoop();
+      const outcome = getOutcome(sliderRef.current.pos);
+      processOutcome(outcome);
+    }
+  }, [animateBowling, startSliderLoop, stopSliderLoop, getOutcome, processOutcome]);
+
+  // ── Keyboard shortcut ─────────────────────
+  useEffect(() => {
+    const handler = (e) => {
+      if (e.code === "Space" || e.code === "Enter") {
+        e.preventDefault();
+        handlePlayShot();
+      }
+    };
+    window.addEventListener("keydown", handler);
+    return () => window.removeEventListener("keydown", handler);
+  }, [handlePlayShot]);
+
+  // ── Style selection ───────────────────────
+  const selectStyle = (s) => {
+    if (phaseRef.current !== "idle") return;
+    setStyle(s);
+    setCommentary(
+      s === "aggressive"
+        ? "⚡ AGGRESSIVE selected — 40% wicket, 15% six. High risk / high reward!"
+        : "🛡️ DEFENSIVE selected — 15% wicket, 3% six. Steady and safe!"
+    );
+  };
+
+  // ── Restart ───────────────────────────────
+  const restart = useCallback(() => {
+    stopSliderLoop();
+    if (ballRAF.current) cancelAnimationFrame(ballRAF.current);
+    if (swingRAF.current) cancelAnimationFrame(swingRAF.current);
+
+    setRuns(0); setWickets(0); setBalls(0); setBestBall(null);
+    setStyle("aggressive"); setPhase("idle"); phaseRef.current = "idle";
+    setSliderPos(0); setBallHistory([]); setResultPopup(null);
+    setBatAngle(0); setBowlerFrame(0); setBallPos(null);
+    setShowGameOver(false);
+    setCommentary("🏏 New innings! Select your batting style and play your shot!");
+    sliderRef.current = { pos: 0, dir: 1, ts: null, raf: null };
+  }, [stopSliderLoop]);
+
+  // ── Derived display values ────────────────
   const overs = Math.floor(balls / 6);
   const ballInO = balls % 6;
   const sr = balls > 0 ? ((runs / balls) * 100).toFixed(1) : "0.0";
-  let grade;
-  if (wickets < MAX_WICKETS && runs >= 60) grade = "💯 LEGENDARY!";
-  else if (runs >= 40) grade = "⭐ EXCELLENT!";
-  else if (runs >= 25) grade = "👍 SOLID KNOCK";
-  else if (runs >= 15) grade = "📊 DECENT";
-  else grade = "📉 NEEDS WORK";
+  const ballsLeft = MAX_BALLS - balls;
 
-  const reason = wickets >= MAX_WICKETS ? "ALL OUT!" : "OVERS UP!";
+  const btnLabel = phase === "idle" ? "🏏 PLAY SHOT"
+    : phase === "bowling" ? "⏳ BOWLING..."
+    : phase === "powerbar" ? "🏏 STOP SLIDER!"
+    : "⏳ ...";
+  const btnDisabled = phase === "bowling" || phase === "result" || phase === "gameover";
 
+  // ─────────────────────────────────────────
+  // RENDER
+  // ─────────────────────────────────────────
   return (
     <div style={{
-      position: "absolute", inset: 0,
-      background: "rgba(4,8,16,0.92)", display: "flex",
-      alignItems: "center", justifyContent: "center",
-      zIndex: 200, backdropFilter: "blur(4px)",
-      animation: "fadeIn 0.5s ease",
+      fontFamily: "'Rajdhani', sans-serif",
+      background: "#080c10", minHeight: "100vh",
+      display: "flex", flexDirection: "column", alignItems: "center",
+      padding: "8px 0", color: "#fff",
     }}>
-      <div style={{
-        background: "linear-gradient(135deg,#0d1828,#162040)",
-        border: "2px solid #c8a23a", borderRadius: 16,
-        padding: "40px 52px", textAlign: "center", minWidth: 300,
-        boxShadow: "0 0 80px rgba(200,162,58,0.2)",
-      }}>
-        <div style={{ fontFamily: "'Bebas Neue',cursive", fontSize: 28, color: "#c8a23a", letterSpacing: 4, marginBottom: 6 }}>{reason}</div>
-        <div style={{ fontFamily: "'Bebas Neue',cursive", fontSize: 88, color: "#fff", lineHeight: 1 }}>{runs}</div>
-        <div style={{ fontSize: 13, color: "#778", letterSpacing: 1, marginBottom: 16 }}>{grade}</div>
-        <div style={{ display: "flex", gap: 28, justifyContent: "center", marginBottom: 24 }}>
-          {[["Wickets", `${wickets}/${MAX_WICKETS}`], ["Overs", `${overs}.${ballInO}`], ["SR", sr]].map(([l, v]) => (
-            <div key={l} style={{ textAlign: "center" }}>
-              <div style={{ fontFamily: "'Bebas Neue',cursive", fontSize: 26, color: "#c8a23a" }}>{v}</div>
-              <div style={{ fontSize: 9, color: "#556", textTransform: "uppercase", letterSpacing: 1 }}>{l}</div>
+      <style>{`
+        @import url('https://fonts.googleapis.com/css2?family=Bebas+Neue&family=Rajdhani:wght@400;600;700&display=swap');
+        * { box-sizing: border-box; margin: 0; padding: 0; }
+        @keyframes fadeIn { from{opacity:0} to{opacity:1} }
+        @keyframes popIn {
+          0%{transform:scale(0.2) rotate(-8deg);opacity:0}
+          80%{transform:scale(1.12) rotate(2deg);opacity:1}
+          100%{transform:scale(1) rotate(0deg)}
+        }
+      `}</style>
+
+      <div style={{ width: 800, maxWidth: "100vw", boxShadow: "0 0 60px rgba(0,0,0,0.8)" }}>
+
+        {/* ── Title bar ── */}
+        <div style={{
+          background: "linear-gradient(135deg,#0a1628,#162040,#0a1628)",
+          borderBottom: "3px solid #c8a23a",
+          padding: "10px 20px", display: "flex", justifyContent: "space-between", alignItems: "center",
+        }}>
+          <h1 style={{
+            fontFamily: "'Bebas Neue',cursive", fontSize: 32, color: "#c8a23a",
+            letterSpacing: 5, textShadow: "2px 2px 0 #e74c3c, 0 0 20px rgba(200,162,58,0.4)",
+          }}>🏏 Cricket Bash!</h1>
+          <span style={{ fontSize: 11, color: "#445", letterSpacing: 2, textTransform: "uppercase" }}>
+            2 Overs · 2 Wickets · Probability Power Bar
+          </span>
+        </div>
+
+        {/* ── Scoreboard ── */}
+        <div style={{ display: "flex", background: "#060a0f", borderBottom: "2px solid #1a2235" }}>
+          {[
+            ["Strike Rate", sr],
+            ["Overs", `${overs}.${ballInO}`],
+            ["Score", `${runs} / ${wickets}`, true, wickets >= MAX_WICKETS - 1 && wickets > 0],
+            ["Balls Left", ballsLeft],
+            ["Best Ball", bestBall ?? "—"],
+          ].map(([label, val, big, danger]) => (
+            <div key={label} style={{
+              flex: 1, textAlign: "center", padding: "8px 6px",
+              borderRight: "1px solid #1a2235",
+            }}>
+              <div style={{ fontSize: 9, color: "#445", letterSpacing: 1.5, textTransform: "uppercase", marginBottom: 2 }}>{label}</div>
+              <div style={{
+                fontFamily: "'Bebas Neue',cursive",
+                fontSize: big ? 32 : 24,
+                color: danger ? "#e74c3c" : big ? "#fff" : "#c8a23a",
+                lineHeight: 1,
+              }}>{val}</div>
             </div>
           ))}
         </div>
-        <button onClick={onRestart} style={{
-          padding: "13px 44px", background: "linear-gradient(135deg,#c8a23a,#e8c050)",
-          border: "none", borderRadius: 8, fontFamily: "'Bebas Neue',cursive",
-          fontSize: 20, letterSpacing: 3, color: "#060a10", cursor: "pointer",
-          boxShadow: "0 4px 0 #8a6e1a", transition: "all 0.15s",
-        }}
-          onMouseEnter={e => e.target.style.transform = "translateY(-2px)"}
-          onMouseLeave={e => e.target.style.transform = "translateY(0)"}
-        >▶ PLAY AGAIN</button>
+
+        {/* ── Balls row ── */}
+        <div style={{
+          display: "flex", justifyContent: "center", gap: 5, padding: "6px 0",
+          background: "#060a0f", borderBottom: "1px solid #111820", alignItems: "center",
+        }}>
+          {Array.from({ length: MAX_BALLS }, (_, i) => (
+            <span key={i} style={{ display: "flex", alignItems: "center", gap: 5 }}>
+              {i === 6 && <div style={{ width: 2, height: 12, background: "#2a3a4a" }} />}
+              <BallDot entry={ballHistory[i]} isCurrent={i === balls && phase !== "gameover"} />
+            </span>
+          ))}
+        </div>
+
+        {/* ── Canvas ── */}
+        <div style={{ position: "relative", lineHeight: 0 }}>
+          <canvas ref={canvasRef} width={800} height={370} style={{ width: "100%", height: "auto", display: "block" }} />
+
+          {/* Result popup */}
+          {resultPopup && (
+            <div style={{
+              position: "absolute", top: "42%", left: "50%", transform: "translate(-50%,-50%)",
+              textAlign: "center", pointerEvents: "none", zIndex: 50,
+            }}>
+              <div style={{
+                fontFamily: "'Bebas Neue',cursive", fontSize: 72, letterSpacing: 4,
+                color: resultPopup.color, lineHeight: 1,
+                textShadow: `3px 3px 0 rgba(0,0,0,0.9), 0 0 40px ${resultPopup.color}`,
+                animation: "popIn 0.35s cubic-bezier(.17,.67,.35,1.4) forwards",
+              }}>{resultPopup.label}</div>
+              <div style={{ fontSize: 13, color: "rgba(255,255,255,0.8)", letterSpacing: 2, marginTop: 4, textShadow: "1px 1px 0 rgba(0,0,0,0.8)" }}>
+                {resultPopup.sub}
+              </div>
+            </div>
+          )}
+
+          {/* Game Over overlay */}
+          {showGameOver && (
+            <GameOverCard runs={runs} wickets={wickets} balls={balls} onRestart={restart} />
+          )}
+        </div>
+
+        {/* ── Controls ── */}
+        <div style={{ background: "linear-gradient(180deg,#0d1520,#060a10)", padding: "14px 16px 16px", borderTop: "2px solid #1a2235" }}>
+
+          {/* Style buttons */}
+          <div style={{ display: "flex", gap: 10, marginBottom: 12 }}>
+            {[
+              { id: "aggressive", icon: "⚡", title: "AGGRESSIVE", desc: "Wicket: 40% · Six: 15% · High Risk / High Reward" },
+              { id: "defensive",  icon: "🛡️", title: "DEFENSIVE",  desc: "Wicket: 15% · Six: 3% · Low Risk / Low Reward" },
+            ].map(({ id, icon, title, desc }) => {
+              const isActive = style === id;
+              const isAgg = id === "aggressive";
+              const base = isAgg ? { col: "#e74c3c", border: "#c0392b" } : { col: "#3498db", border: "#2980b9" };
+              return (
+                <button key={id} onClick={() => selectStyle(id)} style={{
+                  flex: 1, padding: "11px 10px",
+                  border: `2px solid ${isActive ? base.col : base.border}`,
+                  borderRadius: 7, background: isActive
+                    ? `linear-gradient(135deg,${base.border},${base.col})`
+                    : `rgba(${isAgg ? "231,76,60" : "52,152,219"},0.1)`,
+                  color: isActive ? "#fff" : base.col,
+                  cursor: phase === "idle" ? "pointer" : "not-allowed",
+                  fontFamily: "'Rajdhani',sans-serif", fontWeight: 700,
+                  boxShadow: isActive ? `0 0 16px rgba(${isAgg ? "231,76,60" : "52,152,219"},0.4)` : "none",
+                  transition: "all 0.2s", display: "flex", flexDirection: "column", alignItems: "center",
+                  textTransform: "uppercase", letterSpacing: 1,
+                  opacity: phase !== "idle" ? 0.75 : 1,
+                }}>
+                  <span style={{ fontSize: 15 }}>{icon} {title}</span>
+                  <span style={{ fontSize: 10, opacity: 0.75, marginTop: 1 }}>{desc}</span>
+                </button>
+              );
+            })}
+          </div>
+
+          {/* Power Bar */}
+          <div onClick={phase === "powerbar" ? handlePlayShot : undefined}>
+            <PowerBar style={style} sliderPos={sliderPos} phase={phase} />
+          </div>
+
+          {/* Bottom row */}
+          <div style={{ display: "flex", gap: 12, alignItems: "stretch" }}>
+            <button onClick={handlePlayShot} disabled={btnDisabled} style={{
+              padding: "0 28px", minHeight: 52,
+              background: "linear-gradient(135deg,#c8a23a,#e8c050)",
+              border: "none", borderRadius: 7,
+              fontFamily: "'Bebas Neue',cursive", fontSize: 20, letterSpacing: 2,
+              color: "#060a10", cursor: btnDisabled ? "not-allowed" : "pointer",
+              boxShadow: "0 4px 0 #7a621a", transition: "all 0.15s", whiteSpace: "nowrap",
+              opacity: btnDisabled ? 0.45 : 1,
+            }}
+              onMouseEnter={e => { if (!btnDisabled) e.target.style.transform = "translateY(-2px)"; }}
+              onMouseLeave={e => { e.target.style.transform = "translateY(0)"; }}
+            >{btnLabel}</button>
+
+            <div style={{
+              flex: 1, background: "rgba(255,255,255,0.04)",
+              borderLeft: "3px solid #c8a23a", borderRadius: "0 6px 6px 0",
+              padding: "8px 14px", fontSize: 13, color: "#aab",
+              fontStyle: "italic", display: "flex", alignItems: "center", lineHeight: 1.4, minHeight: 52,
+            }}>{commentary}</div>
+          </div>
+
+          {/* Space bar hint */}
+          <div style={{ textAlign: "center", marginTop: 8, fontSize: 10, color: "#334", letterSpacing: 1 }}>
+            PRESS <kbd style={{ background: "#1a2535", padding: "1px 5px", borderRadius: 3, color: "#556", border: "1px solid #2a3a4a" }}>SPACE</kbd> or <kbd style={{ background: "#1a2535", padding: "1px 5px", borderRadius: 3, color: "#556", border: "1px solid #2a3a4a" }}>ENTER</kbd> to play
+          </div>
+        </div>
+
       </div>
     </div>
   );
 }
-
-// ─────────────────────────────────────────────
-// MAIN APP
-// ─────────────────────────────────────────────
-export default function CricketBash() {
-  // ── State ─────────────────────────────────
-  const [runs, setRuns] = useState(0);
-  const [wickets, setWickets] = useState(0);
-  const [balls, setBalls] = useState(0);
-  const [bestBall, setBestBall] = useState(null);
-  const [style, setStyle] = useState("aggressive");
-  const [phase, setPhase] = useState("idle");
-  // idle | bowling | powerbar | result | gameover
-  const [sliderPos, setSliderPos] = useState(0);
-  const [ballHistory, setBallHistory] = useState([]);
-  const [commentary, setCommentary] = useState("🏏 Welcome to Cricket Bash! Pick your batting style and play your shot!");
-  const [resultPopup, setResultPopup] = useState(null); // {label, color, sub}
-  const [batAngle, setBatAngle] = useState(0);
-  const [bowlerFrame, setBowlerFrame] = useState(0);
-  const [ballPos, setBallPos] = useState(null); // {x,y} or null
-  const [showGameOver, setShowGameOver] = useState(false);
-
-  // ── Refs for animation loops ───────────────
-  const canvasRef = useRef(null);
-  const bgDataRef = useRef(null);
-  const pitchInfoRef = useRef(null);
-  const sliderRef = useRef({ pos: 0, dir: 1, ts: null, raf: null });
-  const ballRAF = useRef(null);
-  const swingRAF = useRef(null);
-  const phaseRef = useRef("idle");
-
-  // Keep phaseRef in sync
-  useEffect(() => { phaseRef.current = phase; }, [phase]);
-
-  // ── Draw static background once ───────────
-  useEffect(() => {
-    const canvas = canvasRef.current;
-    if (!canvas) return;
-    const ctx = canvas.getContext("2d");
-    const info = drawStaticBg(ctx, 800, 370);
-    bgDataRef.current = ctx.getImageData(0, 0, 800, 370);
-    pitchInfoRef.current = info;
-    renderCanvas(ctx, 0, null, 0);
-  }, []);
-
-  // ── Canvas render function ─────────────────
-  const renderCanvas = useCallback((ctx, angle, bPos, bowFrame) => {
-    if (!bgDataRef.current) return;
-    ctx.putImageData(bgDataRef.current, 0, 0);
-    drawBowler(ctx, 263, 255, bowFrame);
-    drawBatsman(ctx, 542, 318, angle);
-    if (bPos) drawBall(ctx, bPos.x, bPos.y);
-  }, []);
-
-  // Re-render canvas when animation values change
-  useEffect(() => {
-    const canvas = canvasRef.current;
-    if (!canvas || !bgDataRef.current) return;
-    const ctx = canvas.getContext("2d");
-    renderCanvas(ctx, batAngle, ballPos, bowlerFrame);
-  }, [batAngle, ballPos, bowlerFrame, renderCanvas]);
-
-  // ── Slider loop ───────────────────────────
-  const stopSliderLoop = useCallback(() => {
-    if (sliderRef.current.raf) {
-      cancelAnimationFrame(sliderRef.current.raf);
-      sliderRef.current.raf = null;
-    }
-  }, []);
-
-  const startSliderLoop = useCallback(() => {
-    sliderRef.current = { pos: 0, dir: 1, ts: null, raf: null };
-    setSliderPos(0);
-    const tick = (ts) => {
-      if (!sliderRef.current.ts) sliderRef.current.ts = ts;
-      const dt = (ts - sliderRef.current.ts) / 1000;
-      sliderRef.current.ts = ts;
-      sliderRef.current.pos += sliderRef.current.dir * SLIDER_SPEED * dt;
-      if (sliderRef.current.pos >= 1) { sliderRef.current.pos = 1; sliderRef.current.dir = -1; }
-      else if (sliderRef.current.pos <= 0) { sliderRef.current.pos = 0; sliderRef.current.dir = 1; }
-      setSliderPos(sliderRef.current.pos);
-      if (phaseRef.current === "powerbar") {
-        sliderRef.current.raf = requestAnimationFrame(tick);
-      }
-    };
-    sliderRef.current.raf = requestAnimationFrame(tick);
-  }, []);
-
-  // ── Bowling animation ─────────────────────
-  const animateBowling = useCallback((onDone) => {
-    const dur = 1100;
-    const t0 = performance.now();
-    const sx = 263, sy = 245, ex = 526, ey = 308;
-    let frame = 0;
-
-    const tick = (ts) => {
-      const t = Math.min((ts - t0) / dur, 1);
-      const e = 1 - (1 - t) * (1 - t);
-      setBallPos({ x: sx + (ex - sx) * e, y: sy + (ey - sy) * e - Math.sin(t * Math.PI) * 38 });
-      frame++;
-      setBowlerFrame(frame);
-      if (t < 1) { ballRAF.current = requestAnimationFrame(tick); }
-      else { setBallPos(null); onDone(); }
-    };
-    ballRAF.current = requestAnimationFrame(tick);
-  }, []);
-
-  // ── Swing animation ───────────────────────
-  const animateSwing = useCallback((onDone) => {
-    const dur = 380;
-    const t0 = performance.now();
-    setBallPos(null);
-
-    const tick = (ts) => {
-      const t = Math.min((ts - t0) / dur, 1);
-      let angle;
-      if (t < 0.15) angle = -0.3 - (t / 0.15) * 0.9;
-      else angle = -1.2 + ((t - 0.15) / 0.85) * 1.8;
-      setBatAngle(angle);
-      if (t < 1) { swingRAF.current = requestAnimationFrame(tick); }
-      else { setBatAngle(0); onDone(); }
-    };
-    swingRAF.current = requestAnimationFrame(tick);
-  }, []);
-
-  // ── Get outcome at slider position ────────
-  const getOutcome = useCallback((pos) => {
-    const probs = PROBS[style];
-    let cum = 0;
-    for (const p of probs) {
-      cum += p.prob;
-      if (pos <= cum) return p;
-    }
-    return probs[probs.length - 1];
-  }, [style]);
-
